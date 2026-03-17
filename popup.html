@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tab Reaper</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --border: #1e1e2e;
+      --accent: #e63946;
+      --accent2: #ff6b6b;
+      --text: #e8e8f0;
+      --muted: #6b6b80;
+      --green: #52c47a;
+      --warn: #f4a261;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      width: 380px;
+      min-height: 500px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      overflow-x: hidden;
+    }
+
+    /* Header */
+    .header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      position: relative;
+    }
+    .logo {
+      width: 28px; height: 28px;
+      background: var(--accent);
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px;
+    }
+    .header-title {
+      flex: 1;
+    }
+    .header-title h1 {
+      font-size: 15px; font-weight: 800; letter-spacing: -0.3px;
+      color: var(--text);
+    }
+    .header-title span {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px; color: var(--muted);
+    }
+
+    .toggle-wrap {
+      display: flex; align-items: center; gap: 6px;
+    }
+    .toggle {
+      position: relative;
+      width: 36px; height: 20px;
+    }
+    .toggle input { display: none; }
+    .toggle-track {
+      position: absolute; inset: 0;
+      background: var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .toggle input:checked + .toggle-track { background: var(--accent); }
+    .toggle-thumb {
+      position: absolute;
+      top: 3px; left: 3px;
+      width: 14px; height: 14px;
+      background: white;
+      border-radius: 50%;
+      transition: transform 0.2s;
+      pointer-events: none;
+    }
+    .toggle input:checked ~ .toggle-thumb { transform: translateX(16px); }
+
+    /* Stats bar */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-bottom: 1px solid var(--border);
+    }
+    .stat {
+      padding: 10px 12px;
+      border-right: 1px solid var(--border);
+      text-align: center;
+    }
+    .stat:last-child { border-right: none; }
+    .stat-num {
+      font-family: 'Space Mono', monospace;
+      font-size: 20px; font-weight: 700;
+      color: var(--text);
+    }
+    .stat-num.warn { color: var(--warn); }
+    .stat-num.danger { color: var(--accent); }
+    .stat-label { font-size: 10px; color: var(--muted); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    /* Tabs section */
+    .section {
+      padding: 10px 14px 6px;
+    }
+    .section-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px;
+    }
+    .section-title {
+      font-size: 10px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 1px; color: var(--muted);
+    }
+    .scan-btn {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px; padding: 3px 8px;
+      background: transparent;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .scan-btn:hover { background: var(--accent); color: white; }
+
+    .tab-list {
+      display: flex; flex-direction: column; gap: 4px;
+      max-height: 160px; overflow-y: auto;
+    }
+    .tab-list::-webkit-scrollbar { width: 4px; }
+    .tab-list::-webkit-scrollbar-track { background: transparent; }
+    .tab-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .tab-row {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      transition: border-color 0.15s;
+    }
+    .tab-row.pending { border-color: var(--accent); animation: pulse 1.5s infinite; }
+    @keyframes pulse {
+      0%, 100% { border-color: var(--accent); }
+      50% { border-color: transparent; }
+    }
+    .tab-favicon {
+      width: 14px; height: 14px; border-radius: 2px;
+      object-fit: cover; flex-shrink: 0;
+    }
+    .tab-info { flex: 1; min-width: 0; }
+    .tab-name {
+      font-size: 11px; font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .tab-idle {
+      font-family: 'Space Mono', monospace;
+      font-size: 9px; color: var(--muted);
+    }
+    .tab-idle.danger { color: var(--accent); }
+    .tab-idle.warn { color: var(--warn); }
+    .keep-btn {
+      font-size: 10px; padding: 2px 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 3px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+    .keep-btn:hover { border-color: var(--green); color: var(--green); }
+
+    /* Settings */
+    .settings {
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+    }
+    .setting-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .setting-row:last-child { border-bottom: none; }
+    .setting-label { font-size: 12px; color: var(--text); }
+    .setting-sub { font-size: 10px; color: var(--muted); }
+
+    select, input[type="number"] {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      padding: 3px 6px;
+      border-radius: 4px;
+      outline: none;
+    }
+    select:focus, input[type="number"]:focus { border-color: var(--accent); }
+    input[type="number"] { width: 52px; text-align: right; }
+
+    .whitelist-section {
+      padding: 8px 14px;
+      border-top: 1px solid var(--border);
+    }
+    .whitelist-input-wrap {
+      display: flex; gap: 6px; margin-top: 6px;
+    }
+    .whitelist-input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      outline: none;
+    }
+    .whitelist-input:focus { border-color: var(--accent); }
+    .add-btn {
+      padding: 4px 10px;
+      background: var(--accent);
+      border: none;
+      color: white;
+      font-family: 'Syne', sans-serif;
+      font-size: 11px; font-weight: 700;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .whitelist-tags {
+      display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px;
+    }
+    .wl-tag {
+      display: flex; align-items: center; gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-family: 'Space Mono', monospace;
+      font-size: 10px; color: var(--muted);
+    }
+    .wl-remove { cursor: pointer; color: var(--accent); font-size: 12px; line-height: 1; }
+
+    .empty { text-align: center; padding: 20px; color: var(--muted); font-size: 11px; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">🌿</div>
+  <div class="header-title">
+    <h1>Tab Reaper</h1>
+    <span id="status-text">Initializing…</span>
+  </div>
+  <div class="toggle-wrap">
+    <label class="toggle">
+      <input type="checkbox" id="master-toggle" />
+      <div class="toggle-track"></div>
+      <div class="toggle-thumb"></div>
+    </label>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat">
+    <div class="stat-num" id="stat-total">–</div>
+    <div class="stat-label">Open Tabs</div>
+  </div>
+  <div class="stat">
+    <div class="stat-num warn" id="stat-idle">–</div>
+    <div class="stat-label">Idle</div>
+  </div>
+  <div class="stat">
+    <div class="stat-num danger" id="stat-pending">–</div>
+    <div class="stat-label">Pending Close</div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-header">
+    <span class="section-title">Tab Activity</span>
+    <button class="scan-btn" id="scan-now-btn">⚡ Scan Now</button>
+  </div>
+  <div class="tab-list" id="tab-list">
+    <div class="empty">Loading tabs…</div>
+  </div>
+</div>
+
+<div class="settings">
+  <div class="section-header" style="margin-bottom:4px;">
+    <span class="section-title">Agent Settings</span>
+  </div>
+
+  <div class="setting-row">
+    <div>
+      <div class="setting-label">Idle Threshold</div>
+      <div class="setting-sub">Close tabs inactive for this long</div>
+    </div>
+    <input type="number" id="idle-threshold" min="1" max="1440" value="30" /> <span style="font-size:11px;color:var(--muted);margin-left:4px;">min</span>
+  </div>
+
+  <div class="setting-row">
+    <div>
+      <div class="setting-label">Max Open Tabs</div>
+      <div class="setting-sub">Force-cull when exceeded</div>
+    </div>
+    <input type="number" id="max-tabs" min="5" max="200" value="20" />
+  </div>
+
+  <div class="setting-row">
+    <div>
+      <div class="setting-label">Aggressiveness</div>
+      <div class="setting-sub">How eagerly to close tabs</div>
+    </div>
+    <select id="aggressiveness">
+      <option value="gentle">Gentle</option>
+      <option value="moderate" selected>Moderate</option>
+      <option value="aggressive">Aggressive</option>
+    </select>
+  </div>
+
+  <div class="setting-row">
+    <div><div class="setting-label">Protect Pinned Tabs</div></div>
+    <label class="toggle">
+      <input type="checkbox" id="protect-pinned" checked />
+      <div class="toggle-track"></div>
+      <div class="toggle-thumb"></div>
+    </label>
+  </div>
+
+  <div class="setting-row">
+    <div><div class="setting-label">Protect Audible Tabs</div></div>
+    <label class="toggle">
+      <input type="checkbox" id="protect-audible" checked />
+      <div class="toggle-track"></div>
+      <div class="toggle-thumb"></div>
+    </label>
+  </div>
+
+  <div class="setting-row">
+    <div>
+      <div class="setting-label">Notify Before Close</div>
+      <div class="setting-sub">Show alert with undo option</div>
+    </div>
+    <label class="toggle">
+      <input type="checkbox" id="notify-before" checked />
+      <div class="toggle-track"></div>
+      <div class="toggle-thumb"></div>
+    </label>
+  </div>
+</div>
+
+<div class="whitelist-section">
+  <div class="section-title">Whitelisted Domains</div>
+  <div class="whitelist-input-wrap">
+    <input class="whitelist-input" id="wl-input" placeholder="e.g. notion.so" />
+    <button class="add-btn" id="wl-add">Add</button>
+  </div>
+  <div class="whitelist-tags" id="wl-tags"></div>
+</div>
+
+<script src="popup.js"></script>
+</body>
+</html>
